@@ -1,6 +1,6 @@
 # tutocast: extracting the tutorial video pipeline
 
-Date: 2026-11-24. Status: draft, awaiting owner approval.
+Date: 2026-11-24. Status: approved by the owner on 2026-11-24.
 
 ## 1. Intent
 

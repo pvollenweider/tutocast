@@ -10,6 +10,10 @@
 
 **Spec:** `docs/specs/2026-11-24-tutocast-extraction-design.md` in this repository (sections 5.1, 6, 7 step 0, 8). Executors read it first.
 
+## Execution
+
+Task by task, with a separation between who implements and who verifies: each task is reviewed against this plan and the spec before the next one starts. Tasks 2 and 4 get the closest review, because they decide what the tests are able to detect; their "prove it bites" steps are re-run by the reviewer, not taken from the implementer's report.
+
 ## Global Constraints
 
 - Repository: `pvollenweider/benevoles`. Work in a worktree created from `origin/main` under `.claude/worktrees/`, never in the owner's checkout. Branch `chore/tutocast-baseline`. One pull request.
@@ -124,11 +128,12 @@ $TUTOCAST_BASELINE/
 
 - [ ] **Step 1: Create the frozen copies** from `git show 7efa98b6:videos/lib/narration-generation.ts` and `…/sentence-timing.ts`. Only two edits: the import of `./sentence-timing` becomes `./sentence-timing.frozen`, and a first comment line `// Frozen oracle (7efa98b6). Never edit. Removed when the core has left this repository.`
 - [ ] **Step 2: Write the test.** For every catalog entry:
-  - `verdict(fn)` is `{ ok: true, key: fn(manifest, audio) }` or `{ ok: false }` when `fn` throws.
-  - When `videos/output/<slug>/audio-metadata.json` exists: `expect(verdict(live)).toEqual(verdict(frozen))`.
+  - `verdict(fn)` is `{ ok: true, key: fn(manifest, audio) }` or `{ ok: false, failedCheck: <message of the thrown assertion> }`. The message identifies which check failed; a video that fails before and after for different reasons is a regression hidden behind an already negative verdict.
+  - When `videos/output/<slug>/audio-metadata.json` exists: `expect(verdict(live)).toEqual(verdict(frozen))`, after passing the frozen `failedCheck` through `REWORDED`, a map declared in the test from a frozen message to its live wording. It starts empty. Rewording a check during the extraction means adding an entry there, in the same commit, with a comment saying why; the frozen copy is never edited.
   - When `manifest.continuousNarration === true`: build `key = sha256(JSON.stringify({ transcript: segments.map(s => s.transcript).join("\n\n"), style: manifest.voiceStyle, model: "gemini-3.8-flash-tts", voice: manifest.voice, promptVersion: 3 }))` and a synthetic record `{ model: "gemini-3.8-flash-tts", voice: manifest.voice, segments: <every segment id> → { generationSha256: key } }`; expect `live(manifest, synthetic)` to return `key`. This pins the cache key of every video, including the outdated ones.
   - After the loop: expect at least one entry with `ok: true` and at least one with `ok: false`, so the comparison is not vacuous.
-- [ ] **Step 3: Run** `npx vitest run videos/lib/__tests__/narration-records-stability.test.ts`. Expected: PASS (the live module is unchanged). Then prove the test bites: temporarily change `promptVersion: 3` to `4` in the live module, run, expect FAIL on the synthetic-record assertion, revert.
+  - Frozen means frozen: the test holds the SHA-256 of both frozen files as constants and fails when a file differs, with the message `Frozen oracle changed; it stays as taken from 7efa98b6 until the core has left this repository`.
+- [ ] **Step 3: Run** `npx vitest run videos/lib/__tests__/narration-records-stability.test.ts`. Expected: PASS (the live module is unchanged). Then prove the test bites, three times, reverting after each: (a) change `promptVersion: 3` to `4` in the live module, expect FAIL on the synthetic-record assertion; (b) swap the order of the two assertions on `continuousNarration` and `continuousPauseTags` and reword the first message in the live module, expect FAIL on `failedCheck` for at least one outdated video or none, then make it certain by rewording the "generation proof missing" message, expect FAIL on `failedCheck` for the outdated videos; (c) add a blank line to a frozen file, expect FAIL on the frozen checksum.
 - [ ] **Step 4: Commit** `test(videos): narration records keep their verdict and cache key`.
 
 ### Task 3: Baseline inventory
@@ -258,6 +263,8 @@ Run of one video, in this order:
 ### Task 6: Complete the baseline (needs the owner's go)
 
 Not part of the pull request; each step waits for the owner.
+
+**Milestone.** The pull request of tasks 1 to 5 is part one of iteration 0. It already validates the loop on desktop videos and on the mail focus. Iteration 0 is complete only when steps 1 and 2 below are done: the second copy exists and verifies, and a phone-framed reference has its golden run. No pull request of iteration 1 is merged before that.
 
 - [ ] **Step 1: Second copy.** The owner names a backup location; copy the baseline folder there (without `batch43-output/`), then `npm run video:baseline -- verify --dir <copy>`. Expected: exit 0. Record the location in the baseline `README.md`.
 - [ ] **Step 2: Phone-framed reference.** None of the four videos has `portraitFrames`. Through the usual render workflow, render `volunteer-register-mobile` once with its raw outputs kept, then `baseline add --slugs volunteer-register-mobile` and `regress --accept --slug volunteer-register-mobile --note "phone reference"`. Check that its golden `framing.portraitFrames` is non-empty and that one frame shows the phone frame.

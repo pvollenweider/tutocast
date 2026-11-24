@@ -25,7 +25,7 @@ Task by task, with a separation between who implements and who verifies: each ta
 - Commits and pull request in English, authored by the repository owner, no mention of an assistant. Pull request description contains `doc-img: unchanged`.
 - Never stop a process or free a port this work did not start.
 - Runtime: Node 26 (`$HOME/.nvm/versions/node/v26.9.0/bin` first in `PATH`).
-- Baseline folder on the owner's machine: `$TUTOCAST_BASELINE` (today `~/Desktop/b12/tutocast-baseline`). Its source material is `batch43-output/` inside it: four complete sets (`email-delivery-failures`, `event-questions`, `event-reports`, `organizer-monitor-followup`).
+- Baseline folder on the owner's machine: `$TUTOCAST_BASELINE` (a local folder outside Git). Its source material is `batch43-output/` inside it: four complete sets (`email-delivery-failures`, `event-questions`, `event-reports`, `organizer-monitor-followup`).
 
 ## Facts measured on `origin/main` at `7efa98b6` (2026-11-24)
 
@@ -177,7 +177,7 @@ $TUTOCAST_BASELINE/
 - [ ] **Step 5: Implement** `baseline.ts`.
   - `add`: for each slug, read `<from>/<slug>/timeline.json` (must have `capturePurpose: "narration-timed"` and `product.commit`) and the `audio/` directory; copy the files of `videoInputFiles`, `videos/catalog.json` and the manifest from the current checkout, and the music file to `music/`; refuse a slug that already has a `golden` entry unless `--replace` (which removes that golden); write `README.md` (what the folder is, how to restore it from the second copy, the `verify` command) and `inventory.json` with tool versions (`node --version`, first line of `ffmpeg -version` and `ffprobe -version`, `process.platform` and `process.arch`).
   - `verify`: `inventoryIssues(await readBaseline(dir), await hashTree(dir))`; print issues and exit 1, or print the count of verified files.
-- [ ] **Step 6: Try it** on a scratch folder: `npm run video:baseline -- add --dir /tmp/tutocast-baseline-try --from "$TUTOCAST_BASELINE/batch43-output" --slugs event-reports --music ~/Desktop/mixkit-tech-house-vibes-130.mp3`, then `verify`. Expected: `verify` exits 0; after appending one byte to the copied `timeline.json`, `verify` exits 1 with `changed: videos/output/event-reports/timeline.json`.
+- [ ] **Step 6: Try it** on a scratch folder: `npm run video:baseline -- add --dir /tmp/tutocast-baseline-try --from "$TUTOCAST_BASELINE/batch43-output" --slugs event-reports --music "$VIDEO_MUSIC_PATH"`, then `verify`. Expected: `verify` exits 0; after appending one byte to the copied `timeline.json`, `verify` exits 1 with `changed: videos/output/event-reports/timeline.json`.
 - [ ] **Step 7: Commit** `feat(videos): baseline inventory with checksums and tool versions`.
 
 ### Task 4: Picture checks and comparison by class
@@ -251,7 +251,7 @@ Run of one video, in this order:
 8. Remove the work directory in a `finally`, unless `--keep`, which prints its path.
 
 - [ ] **Step 1: Implement** `regress-baseline.ts`. Keep it an orchestration of the pure modules: no comparison or parsing logic in this file.
-- [ ] **Step 2: Build the real baseline:** `npm run video:baseline -- add --dir "$TUTOCAST_BASELINE" --from "$TUTOCAST_BASELINE/batch43-output" --slugs email-delivery-failures,event-questions,event-reports,organizer-monitor-followup --music ~/Desktop/mixkit-tech-house-vibes-130.mp3`, then `verify`. Expected: exit 0.
+- [ ] **Step 2: Build the real baseline:** `npm run video:baseline -- add --dir "$TUTOCAST_BASELINE" --from "$TUTOCAST_BASELINE/batch43-output" --slugs email-delivery-failures,event-questions,event-reports,organizer-monitor-followup --music "$VIDEO_MUSIC_PATH"`, then `verify`. Expected: exit 0.
 - [ ] **Step 3: Accept the golden run:** `npm run video:regress -- --dir "$TUTOCAST_BASELINE" --accept --note "first golden, engine at <commit>"`. Expected: four videos accepted, `validationIssues` empty for each. Check by hand that `golden/email-delivery-failures/facts.json` and `golden/event-questions/facts.json` have a non-empty `framing.mailpitFocusFrames` and that one frame of each lies inside such an interval; open those two PNG files and confirm they show the focused mail pane.
 - [ ] **Step 4: Sanity against the published files:** for each slug, `diff "$TUTOCAST_BASELINE/golden/<slug>/<slug>.vtt" "$TUTOCAST_BASELINE/batch43-output/<slug>/<slug>.vtt"`. Expected: identical. A difference is reported to the owner before going on; it would mean the current assembler no longer reproduces what is published.
 - [ ] **Step 5: Run the loop twice:** `npm run video:regress -- --dir "$TUTOCAST_BASELINE"`. Expected both times: exit 0, no failing finding. Note the wall-clock time in the pull request.
